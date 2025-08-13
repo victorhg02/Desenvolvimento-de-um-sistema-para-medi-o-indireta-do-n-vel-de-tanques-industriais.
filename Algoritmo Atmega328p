@@ -1,0 +1,86 @@
+#include <TimerOne.h>
+#define delta_t 1000000  // 1000000us = 1s
+
+void count(void);
+void FlowUpdt(void);
+void scpi_chk(void);
+void scpi_ctrl(void);
+
+
+// SCPI Commands
+#define LGTH_SCPI 100
+char SCPI[LGTH_SCPI];
+uint8_t char_counter = 0;
+
+// Flow Sensor YFS201
+const byte interruptPin = 2;
+unsigned long pulse_count = 0;
+unsigned long flow1 = 0;
+
+
+void setup() {
+  // Timer
+  Timer1.initialize(delta_t);
+  Timer1.attachInterrupt(FlowUpdt);
+  // Input Interrupt
+  pinMode(interruptPin, INPUT_PULLUP);
+  attachInterrupt(digitalPinToInterrupt(interruptPin), count, CHANGE);
+  //attachInterrupt(digitalPinToInterrupt(interruptPin), count, RISING);
+  // Led
+  pinMode(LED_BUILTIN, OUTPUT);
+  // Serial
+  Serial.begin(9600);  ////sets the baud rate of the UART for serial transmission
+
+}
+
+void loop() {
+
+  // SCPI Commands
+  scpi_chk();
+}
+
+
+
+// Functions
+// Pulse Counter
+void count(void) {
+  pulse_count++;
+}
+
+
+// Flow Measurement
+void FlowUpdt(void) {
+  flow1 = pulse_count;
+  pulse_count = 0;
+  digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN));
+  //Serial.println(flow1);
+}
+
+// SCPI CHECK
+void scpi_chk(void) {
+  while (Serial.available()) {
+    SCPI[char_counter] = Serial.read();
+    if (SCPI[char_counter] == '\n') {
+      scpi_ctrl();
+    } else {
+      if (char_counter < LGTH_SCPI) {
+        char_counter++;
+      } else {
+        // Communication Error
+        memset(SCPI, 0, sizeof(SCPI));
+        char_counter = 0;
+      }
+    }
+  }
+}
+
+// SCPI Commands
+void scpi_ctrl(void) {
+  if (strncmp(SCPI, "flow1?", 6) == 0) {
+    Serial.println(flow1);
+  } else {
+    Serial.println("Invalid Command\n");
+  }
+  memset(SCPI, 0, sizeof(SCPI));
+  char_counter = 0;
+}
